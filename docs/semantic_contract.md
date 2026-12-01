@@ -2,9 +2,9 @@
 
 ## Query rules
 
-1. Use only `fct_monthly_employer_revenue`, `fct_fee_line_utilization_risk`, and
-   `dim_employer_program` for business answers. Do not reconstruct metrics from seeds or
-   staging models.
+1. Use only `PUBLISH.fct_monthly_employer_revenue`, `PUBLISH.fct_fee_line_utilization_risk`, and
+   `PUBLISH.dim_employer_program` for business answers. Do not reconstruct metrics from RAW seeds
+   or CONFORM models.
 2. Read the grain before aggregating. Revenue is one row per employer-month. Fee-line pacing is
    one row per CASE_RATE fee line. Join fee-line results to programs by `program_id` only after
    preserving fee-line grain; do not sum repeated program-level values after a one-to-many join.

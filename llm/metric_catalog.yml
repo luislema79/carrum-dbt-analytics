@@ -1,9 +1,9 @@
 WIll as_of_date: "2026-06-30"
 answer_policy:
   evidence_tables:
-    - fct_monthly_employer_revenue
-    - fct_fee_line_utilization_risk
-    - dim_employer_program
+    - PUBLISH.fct_monthly_employer_revenue
+    - PUBLISH.fct_fee_line_utilization_risk
+    - PUBLISH.dim_employer_program
   do_not_infer:
     - per_member_utilization_without_eligible_member_counts
     - savings_without_counterfactual_claims_spend
@@ -11,26 +11,26 @@ answer_policy:
     - events_posted_after_the_as_of_date
 metrics:
   - name: case_revenue_usd
-    table: fct_monthly_employer_revenue
+    table: PUBLISH.fct_monthly_employer_revenue
     grain: employer_account_id, report_month
     definition: Completed CASE_RATE episodes multiplied by the contracted rate, net of normalized line discount; recognized in surgery month.
   - name: platform_fee_revenue_usd
-    table: fct_monthly_employer_revenue
+    table: PUBLISH.fct_monthly_employer_revenue
     grain: employer_account_id, report_month
     definition: Contracted PLATFORM_FEE recognized in full for each effective calendar month, net of line discount.
   - name: adjustments_usd
-    table: fct_monthly_employer_revenue
+    table: PUBLISH.fct_monthly_employer_revenue
     grain: employer_account_id, report_month
     definition: Distinct NetSuite memo amounts assigned to billing month and posted on or before the as-of date.
   - name: total_revenue_usd
-    table: fct_monthly_employer_revenue
+    table: PUBLISH.fct_monthly_employer_revenue
     grain: employer_account_id, report_month
     definition: case_revenue_usd + platform_fee_revenue_usd + adjustments_usd.
   - name: pacing_ratio
-    table: fct_fee_line_utilization_risk
+    table: PUBLISH.fct_fee_line_utilization_risk
     grain: fee_id
     definition: Completed episodes divided by expected episodes through the as-of date; null when expected episodes are zero. When grouping multiple fee lines, calculate sum(completed_episodes) / sum(expected_episodes), not the average of fee-line ratios.
   - name: revenue_at_risk_usd
-    table: fct_fee_line_utilization_risk
+    table: PUBLISH.fct_fee_line_utilization_risk
     grain: fee_id
     definition: Positive difference between expected and completed episodes multiplied by discounted case rate; a to-date shortfall, not a forecast.

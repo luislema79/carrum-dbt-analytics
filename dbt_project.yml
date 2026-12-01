@@ -27,11 +27,18 @@ vars:
   report_start_month: "2026-04-01"
   report_end_month: "2026-06-01"
 
+seeds:
+  carrum:
+    +schema: RAW
+
 models:
   carrum:
     staging:
+      +schema: CONFORM
       +materialized: view
     intermediate:
+      +schema: CONFORM
       +materialized: view
     marts:
+      +schema: PUBLISH
       +materialized: table

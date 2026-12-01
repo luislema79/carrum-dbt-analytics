@@ -41,6 +41,11 @@ The local database is written to `carrum.duckdb` under the project directory and
 Git. The exact build command recreates it from the included seeds. The default profile requires
 `DBT_DUCKDB_PATH` so the database location is explicit and portable.
 
+The project uses three schemas: `RAW` contains the seed CSVs loaded directly as tables without
+model transformations; `CONFORM` contains the staging and intermediate models; and `PUBLISH`
+contains the dimensions, facts, and daily time spine. The schema names are kept exact by the
+project's `generate_schema_name` macro.
+
 If `%USERPROFILE%\.dbt\profiles.yml` already exists, keep it and merge the `carrum` profile
 from `profiles.yml.example`; do not overwrite other dbt profiles.
 
@@ -57,7 +62,7 @@ from `profiles.yml.example`; do not overwrite other dbt profiles.
 
 ## Running the answers directly
 
-The answer SQL files in `analyses/` read only from the documented marts. With the local
+The answer SQL files in `analyses/` read only from the documented `PUBLISH` marts. With the local
 environment activated and `DBT_DUCKDB_PATH` set, regenerate the CSVs with
 `python scripts\export_answers.py`.
 

@@ -17,7 +17,7 @@ select
     round(sum(platform_fee_revenue_usd), 2) as q2_platform_fee_usd,
     round(sum(adjustments_usd), 2) as q2_adjustments_usd,
     round(sum(total_revenue_usd), 2) as q2_total_revenue_usd
-from fct_monthly_employer_revenue
+from PUBLISH.fct_monthly_employer_revenue
 where report_month between date '2026-04-01' and date '2026-06-01'
 group by employer_account_id, employer_name
 order by employer_name
