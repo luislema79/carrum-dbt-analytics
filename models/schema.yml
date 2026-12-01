@@ -1,0 +1,301 @@
+version: 2
+
+seeds:
+  - name: salesforce_accounts
+    config:
+      column_types:
+        account_id: varchar
+        account_name: varchar
+        parent_account_id: varchar
+        industry: varchar
+        funding_type: varchar
+  - name: salesforce_programs
+    config:
+      column_types:
+        program_id: varchar
+        account_id: varchar
+        program_name: varchar
+        service_line: varchar
+        tpa_name: varchar
+        go_live_date: varchar
+        term_end_date: varchar
+  - name: contract_fee_schedule
+    config:
+      column_types:
+        fee_id: varchar
+        program_id: varchar
+        fee_type: varchar
+        rate: varchar
+        projected_episodes: varchar
+        discount_pct: varchar
+        effective_start: varchar
+        effective_end: varchar
+  - name: care_platform_episodes
+    config:
+      column_types:
+        episode_id: varchar
+        member_id: varchar
+        fee_id: varchar
+        procedure_category: varchar
+        provider_id: varchar
+        surgery_date: varchar
+        episode_status: varchar
+        invoice_month: varchar
+        record_updated_at: varchar
+  - name: netsuite_billing_adjustments
+    config:
+      column_types:
+        memo_id: varchar
+        program_id: varchar
+        billing_month: varchar
+        adjustment_usd: varchar
+        reason: varchar
+        posted_date: varchar
+
+models:
+  - name: stg_salesforce_accounts
+    description: One cleaned row per Salesforce employer account.
+    columns:
+      - name: account_id
+        data_tests: [not_null, unique]
+  - name: stg_salesforce_programs
+    description: One cleaned row per Salesforce benefit program.
+    columns:
+      - name: program_id
+        data_tests: [not_null, unique]
+      - name: account_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_salesforce_accounts')
+                field: account_id
+  - name: stg_contract_fee_schedule
+    description: One typed row per contracted fee line, with discount values normalized to fractions.
+    columns:
+      - name: fee_id
+        data_tests: [not_null, unique]
+      - name: program_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_salesforce_programs')
+                field: program_id
+              config:
+                where: "program_id is not null"
+                severity: warn
+  - name: stg_netsuite_billing_adjustments
+    description: Cleaned adjustment records; exact duplicate source rows are removed.
+    columns:
+      - name: memo_id
+        data_tests: [not_null]
+      - name: program_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_salesforce_programs')
+                field: program_id
+              config:
+                severity: warn
+  - name: stg_care_platform_episodes
+    description: Distinct episode status events with parsed surgery dates and timestamps.
+    columns:
+      - name: episode_id
+        data_tests: [not_null]
+      - name: fee_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_contract_fee_schedule')
+                field: fee_id
+              config:
+                severity: warn
+  - name: time_spine_daily
+    description: Daily date spine for MetricFlow time-based metric queries, covering 2000 through 2050.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests: [not_null, unique]
+  - name: int_employer_programs
+    description: Programs enriched with the normalized employer roll-up account.
+    columns:
+      - name: program_id
+        data_tests: [not_null, unique]
+      - name: employer_account_id
+        data_tests: [not_null]
+  - name: int_episode_current_status
+    description: One row per episode as of the configured cutoff, selected from the latest eligible event.
+    columns:
+      - name: episode_id
+        data_tests: [not_null, unique]
+  - name: int_adjustments_as_of
+    description: One posted memo per memo ID, limited to records posted on or before the configured cutoff.
+    columns:
+      - name: memo_id
+        data_tests: [not_null, unique]
+  - name: int_case_rate_revenue
+    description: Q2 completed case episodes with contract pricing and employer attribution.
+    columns:
+      - name: episode_id
+        data_tests: [not_null, unique]
+      - name: case_revenue_usd
+        data_tests: [not_null]
+  - name: dim_employer_program
+    description: >
+      Grain: one row per employer benefit program. Resolves subsidiaries and unions to their
+      parent employer when that parent exists; otherwise retains the account itself.
+    columns:
+      - name: program_id
+        description: Salesforce program identifier and unique row key.
+        data_tests: [not_null, unique]
+      - name: employer_account_id
+        description: Canonical employer account ID used to roll up revenue across its programs.
+        data_tests: [not_null]
+      - name: employer_name
+        description: Canonical employer name used in CFO reporting.
+      - name: has_missing_parent
+        description: True when a source parent ID does not resolve to an account record.
+  - name: fct_monthly_employer_revenue
+    description: >
+      Grain: one row per canonical employer (including an UNMAPPED bucket when needed) per
+      reporting month. Revenue is recognized on surgery month; discounts are applied before
+      adjustments, and adjustment memos are included only when posted by the as-of date.
+    semantic_model:
+      enabled: true
+      name: monthly_employer_revenue
+    primary_entity: employer_month
+    agg_time_dimension: report_month
+    columns:
+      - name: employer_account_id
+        description: Canonical employer ID, or UNMAPPED when source attribution is unavailable.
+        entity:
+          type: foreign
+          name: employer
+        data_tests: [not_null]
+      - name: employer_name
+        description: Canonical employer display name or explicit unmapped label.
+        dimension:
+          type: categorical
+          name: employer_name
+      - name: report_month
+        description: First calendar day of the surgery or billing month.
+        granularity: month
+        dimension:
+          type: time
+        data_tests: [not_null]
+      - name: case_rate_gross_usd
+        description: Gross completed case-rate charges before line discount.
+      - name: case_discount_usd
+        description: Case-rate discounts deducted from gross charges.
+      - name: case_revenue_usd
+        description: Case-rate revenue after discounts.
+      - name: platform_fee_gross_usd
+        description: Full platform fee for each effective calendar month before discount.
+      - name: platform_discount_usd
+        description: Platform fee discounts deducted from gross fees.
+      - name: platform_fee_revenue_usd
+        description: Platform fee revenue after discounts.
+      - name: adjustments_usd
+        description: Net posted NetSuite adjustment assigned to its billing month.
+      - name: total_revenue_usd
+        description: Case revenue plus platform fee revenue plus adjustments.
+    metrics:
+      - name: case_revenue_usd
+        description: Completed CASE_RATE revenue after discounts, recognized by surgery month.
+        type: simple
+        agg: sum
+      - name: platform_fee_revenue_usd
+        description: PLATFORM_FEE revenue after discounts, recognized by effective month.
+        type: simple
+        agg: sum
+      - name: adjustments_usd
+        description: Net posted adjustments included in the monthly revenue total.
+        type: simple
+        agg: sum
+      - name: total_revenue_usd
+        description: Case revenue plus platform fee revenue plus adjustments.
+        type: simple
+        agg: sum
+  - name: fct_fee_line_utilization_risk
+    description: >
+      Grain: one row per CASE_RATE fee line. Expected episodes are projected volume multiplied
+      by the inclusive elapsed-day fraction of the effective window as of the configured date.
+    semantic_model:
+      enabled: true
+      name: fee_line_utilization_risk
+    agg_time_dimension: as_of_date
+    columns:
+      - name: fee_id
+        description: Contract fee-line identifier and unique row key.
+        entity:
+          type: primary
+          name: fee_line
+        data_tests: [not_null, unique]
+      - name: program_id
+        description: Related Salesforce program; may be null for source fee lines without attribution.
+        entity:
+          type: foreign
+          name: program
+      - name: program_name
+        description: Salesforce program name or explicit unmapped label.
+        dimension:
+          type: categorical
+          name: program_name
+      - name: employer_account_id
+        description: Canonical employer ID, or UNMAPPED when source attribution is unavailable.
+        entity:
+          type: foreign
+          name: employer
+      - name: employer_name
+        description: Employer roll-up name or explicit unmapped label.
+        dimension:
+          type: categorical
+          name: employer_name
+      - name: as_of_date
+        description: Snapshot cutoff used to calculate expected and completed episodes.
+        granularity: day
+        dimension:
+          type: time
+      - name: effective_start
+        description: First effective date of the CASE_RATE fee line.
+        granularity: day
+        dimension:
+          type: time
+          name: fee_effective_start
+      - name: effective_end
+        description: Last effective date of the CASE_RATE fee line.
+        granularity: day
+        dimension:
+          type: time
+          name: fee_effective_end
+      - name: expected_episodes
+        description: Projected episodes prorated by effective days elapsed through the as-of date.
+      - name: completed_episodes
+        description: Distinct episodes with latest eligible status COMPLETED as of the cutoff.
+      - name: pacing_ratio
+        description: Completed episodes divided by expected episodes; null where expected is zero.
+      - name: revenue_at_risk_usd
+        description: Discounted rate multiplied by any positive to-date episode shortfall.
+    metrics:
+      - name: completed_episodes
+        description: Distinct completed episodes per fee line; additive across fee lines.
+        type: simple
+        agg: sum
+      - name: expected_episodes
+        description: Prorated expected episodes per fee line; additive across fee lines.
+        type: simple
+        agg: sum
+      - name: shortfall_episodes
+        description: Positive expected-minus-completed episode shortfall per fee line.
+        type: simple
+        agg: sum
+      - name: revenue_at_risk_usd
+        description: Discounted value of positive episode shortfall; additive across fee lines.
+        type: simple
+        agg: sum
+      - name: pacing_ratio
+        description: Completed episodes divided by expected episodes; weighted across fee lines.
+        type: ratio
+        numerator: completed_episodes
+        denominator: expected_episodes

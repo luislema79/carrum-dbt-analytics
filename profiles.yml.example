@@ -1,0 +1,13 @@
+carrum:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH') }}"
+      schema: main
+      threads: 4
+    motherduck:
+      type: duckdb
+      path: "md:Carrum?motherduck_token={{ env_var('MOTHERDUCK_TOKEN') }}"
+      schema: main
+      threads: 4
