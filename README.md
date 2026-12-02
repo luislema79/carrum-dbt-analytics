@@ -43,16 +43,17 @@ Git. The exact build command recreates it from the included seeds. The default p
 
 The project uses three schemas: `RAW` contains the seed CSVs loaded directly as tables without
 model transformations; `CONFORM` contains the staging and intermediate models; and `PUBLISH`
-contains the dimensions, facts, and daily time spine. The schema names are kept exact by the
-project's `generate_schema_name` macro.
+contains `dim_account`, `dim_program`, the facts, and the daily time spine. `dim_program.account_id`
+is the parent-resolved reporting account key that links programs to `dim_account`. The schema
+names are kept exact by the project's `generate_schema_name` macro.
 
 If `%USERPROFILE%\.dbt\profiles.yml` already exists, keep it and merge the `carrum` profile
 from `profiles.yml.example`; do not overwrite other dbt profiles.
 
 ## Outputs
 
-- `answers/q2_2026_revenue_by_employer.csv`: one row per employer (plus an explicitly labeled
-  unmapped bucket), component totals by April, May, June, and for Q2.
+- `answers/q2_2026_revenue_by_employer.csv`: one row per reporting account (plus an explicitly
+  labeled unmapped bucket), component totals by April, May, June, and for Q2.
 - `answers/q2_2026_utilization_risk.csv`: fee-line shortfalls, pacing, estimated revenue at
   risk, and an escalation recommendation.
 - `findings.md`: data-quality register, assumptions, strategy, AI usage, and what must be
@@ -68,14 +69,17 @@ environment activated and `DBT_DUCKDB_PATH` set, regenerate the CSVs with
 
 ## Semantic models
 
-`models/schema.yml` defines MetricFlow semantic models and metrics for monthly employer revenue
+`models/schema.yml` defines MetricFlow semantic models and metrics for monthly account revenue
 and fee-line utilization risk. `models/marts/time_spine_daily.sql` provides the daily time spine
 required by MetricFlow. The pacing metric is a ratio of summed completed episodes to summed
 expected episodes, not an average of fee-line ratios.
 
-`dbt parse` and `dbt build` validate and build these definitions. This dbt Core project does not
-provide a semantic query API; an LLM or BI tool needs a compatible MetricFlow/dbt Semantic Layer
-integration. `dbt docs generate` documents the project but does not connect an LLM to the metrics.
+`dbt parse` and `dbt build` validate and build these definitions. The semantic models and metrics
+are dbt metadata: `dbt build --target motherduck` builds their underlying `RAW`, `CONFORM`, and
+`PUBLISH` relations and the time spine, but does not deploy a queryable semantic layer or API
+inside MotherDuck. A compatible MetricFlow/dbt Semantic Layer integration is needed to query
+those definitions. `dbt docs generate` documents the project but does not connect an LLM to the
+metrics.
 
 ## Optional MotherDuck target
 
@@ -92,16 +96,18 @@ builds.
 - For an episode, current status is the latest event at or before the cutoff. Exact duplicate
   episode rows are removed before ranking.
 - Surgery month, not the upstream `invoice_month`, determines case revenue month.
-- Blank discount is 0%. Values with absolute value at most 1 are interpreted as decimal
-  fractions (for example `0.1` means 10%); values greater than 1 are interpreted as whole
-  percentage points (for example `5` means 5%).
+- Blank discount is 0%. As a historical-data assumption, values with absolute value at most 1
+  are treated as fractions (`0.05` = 5%, `1.0` = 100%); values with absolute value greater than 1
+  are percentage points (`5.0` = 5%).
 - Inclusive calendar days define the prorated share of a case fee's effective window. Expected
   volume is prorated to the cutoff date. Revenue at risk is the current positive episode
   shortfall multiplied by the discounted case rate; it is not a forecast of eventual losses.
 - A platform fee is recognized in full for any calendar month overlapping its effective
   window. Its discount is applied before monthly revenue is reported.
-- Exact duplicate adjustment rows are deduplicated by memo ID. Unresolved program/account
-  attribution is retained in `UNMAPPED / UNATTRIBUTED` rather than silently dropped.
+- Exact duplicate adjustment rows are removed in staging; `int_adjustments_as_of` keeps the
+  latest eligible posting per `memo_id`. This assumes each memo ID identifies one adjustment;
+  legitimate multiple lines need a line-level key. Unresolved attribution is retained in
+  `UNMAPPED / UNATTRIBUTED` rather than silently dropped.
 - An account rolls up to its named parent when that parent exists; otherwise it is reported
   under its own ID/name, with the missing hierarchy flagged as a data-quality warning.
 - Contract fee lines with no program are still priced and reported in the unmapped bucket.

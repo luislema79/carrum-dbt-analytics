@@ -1,6 +1,6 @@
 select
-    employer_account_id,
-    employer_name,
+    account_id,
+    account_name,
     round(sum(case when report_month = date '2026-04-01' then case_revenue_usd else 0 end), 2) as april_case_revenue_usd,
     round(sum(case when report_month = date '2026-04-01' then platform_fee_revenue_usd else 0 end), 2) as april_platform_fee_usd,
     round(sum(case when report_month = date '2026-04-01' then adjustments_usd else 0 end), 2) as april_adjustments_usd,
@@ -19,5 +19,5 @@ select
     round(sum(total_revenue_usd), 2) as q2_total_revenue_usd
 from PUBLISH.fct_monthly_employer_revenue
 where report_month between date '2026-04-01' and date '2026-06-01'
-group by employer_account_id, employer_name
-order by employer_name
+group by account_id, account_name
+order by account_name

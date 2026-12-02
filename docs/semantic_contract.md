@@ -2,19 +2,21 @@
 
 ## Query rules
 
-1. Use only `PUBLISH.fct_monthly_employer_revenue`, `PUBLISH.fct_fee_line_utilization_risk`, and
-   `PUBLISH.dim_employer_program` for business answers. Do not reconstruct metrics from RAW seeds
-   or CONFORM models.
-2. Read the grain before aggregating. Revenue is one row per employer-month. Fee-line pacing is
-   one row per CASE_RATE fee line. Join fee-line results to programs by `program_id` only after
-   preserving fee-line grain; do not sum repeated program-level values after a one-to-many join.
+1. Use `PUBLISH.fct_monthly_employer_revenue`, `PUBLISH.fct_fee_line_utilization_risk`,
+   `PUBLISH.dim_account`, and `PUBLISH.dim_program` for business answers. Do not reconstruct
+   metrics from RAW seeds or CONFORM models.
+2. Read the grain before aggregating. Revenue is one row per account-month. Fee-line pacing is one
+   row per CASE_RATE fee line. `account_id` is the parent-resolved reporting key;
+   `dim_program.account_id` links a program to `dim_account.account_id`. Preserve fee-line grain
+   when joining dimensions, and do not sum repeated values after any one-to-many join.
 3. Q2 2026 means surgery-month April through June for case revenue and April through June billing
    months for adjustments. Platform revenue is earned for each effective calendar month.
 4. `case_revenue_usd` and `platform_fee_revenue_usd` are already net of their line discounts.
    `total_revenue_usd` already includes adjustments. Never subtract discounts or add adjustments
    a second time.
-5. Account roll-up uses Salesforce parent when the parent exists. `UNMAPPED / UNATTRIBUTED` is a
-   real reporting bucket for amounts that cannot be assigned to an employer.
+5. Account roll-up uses the Salesforce parent when it exists and otherwise uses the program's
+   direct account. `UNMAPPED / UNATTRIBUTED` is a real reporting bucket for amounts that cannot
+   be assigned to an account.
 6. Utilization pacing is completed episodes divided by expected episodes as of 2026-06-30.
    Expected episodes are projected volume pro-rated by inclusive elapsed calendar days. Null
    pacing means expected volume is zero; it is not 0% utilization. When aggregating multiple fee
@@ -25,7 +27,7 @@
 
 ## What this pipeline can answer
 
-- Q2 recognized revenue and its case, platform, and adjustment components by employer and month.
+- Q2 recognized revenue and its case, platform, and adjustment components by account and month.
 - CASE_RATE fee lines' completed episodes, expected episodes, pacing ratio, and discounted
   revenue value of any shortfall to date.
 - Which accounts/programs and fee lines are unmapped or flagged in the documented findings.

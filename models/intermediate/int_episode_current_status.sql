@@ -1,3 +1,4 @@
+-- Rule 1: the most recent episode record on or before the cutoff defines its current status.
 with params as (
     select cast('{{ var("as_of_date") }}' as date) as as_of_date
 ),
@@ -19,6 +20,7 @@ select
     invoice_month_raw,
     record_updated_at
 from eligible_records
+-- Stable secondary ordering makes the selected current row deterministic on timestamp ties.
 qualify row_number() over (
     partition by episode_id
     order by record_updated_at desc, episode_status desc, fee_id, surgery_date desc

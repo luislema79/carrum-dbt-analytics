@@ -118,12 +118,15 @@ models:
         granularity: day
         data_tests: [not_null, unique]
   - name: int_employer_programs
-    description: Programs enriched with the normalized employer roll-up account.
+    description: Programs enriched with the parent-resolved reporting account.
     columns:
       - name: program_id
         data_tests: [not_null, unique]
-      - name: employer_account_id
+      - name: account_id
+        description: Parent-resolved reporting account ID, falling back to the program's source account.
         data_tests: [not_null]
+      - name: source_account_id
+        description: Salesforce account ID directly assigned to the program.
   - name: int_episode_current_status
     description: One row per episode as of the configured cutoff, selected from the latest eligible event.
     columns:
@@ -135,49 +138,70 @@ models:
       - name: memo_id
         data_tests: [not_null, unique]
   - name: int_case_rate_revenue
-    description: Q2 completed case episodes with contract pricing and employer attribution.
+    description: Q2 completed case episodes with contract pricing and reporting-account attribution.
     columns:
       - name: episode_id
         data_tests: [not_null, unique]
       - name: case_revenue_usd
         data_tests: [not_null]
-  - name: dim_employer_program
+  - name: dim_account
     description: >
-      Grain: one row per employer benefit program. Resolves subsidiaries and unions to their
-      parent employer when that parent exists; otherwise retains the account itself.
+      Grain: one row per Salesforce account, plus an explicit UNMAPPED reporting member.
+    columns:
+      - name: account_id
+        description: Account identifier used for reporting and account-level joins.
+        data_tests: [not_null, unique]
+      - name: account_name
+        description: Salesforce account name or explicit unmapped label.
+      - name: parent_account_id
+        description: Direct Salesforce parent account ID when supplied.
+  - name: dim_program
+    description: >
+      Grain: one row per Salesforce program. Its account_id is the parent-resolved reporting
+      account foreign key, falling back to the program's source account or UNMAPPED.
     columns:
       - name: program_id
         description: Salesforce program identifier and unique row key.
         data_tests: [not_null, unique]
-      - name: employer_account_id
-        description: Canonical employer account ID used to roll up revenue across its programs.
-        data_tests: [not_null]
-      - name: employer_name
-        description: Canonical employer name used in CFO reporting.
+      - name: account_id
+        description: Parent-resolved reporting account ID.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: source_account_id
+        description: Salesforce account ID directly assigned to the program.
       - name: has_missing_parent
         description: True when a source parent ID does not resolve to an account record.
   - name: fct_monthly_employer_revenue
     description: >
-      Grain: one row per canonical employer (including an UNMAPPED bucket when needed) per
+      Grain: one row per canonical account (including an UNMAPPED bucket when needed) per
       reporting month. Revenue is recognized on surgery month; discounts are applied before
       adjustments, and adjustment memos are included only when posted by the as-of date.
     semantic_model:
       enabled: true
-      name: monthly_employer_revenue
-    primary_entity: employer_month
+      name: monthly_account_revenue
+    primary_entity: account_month
     agg_time_dimension: report_month
     columns:
-      - name: employer_account_id
-        description: Canonical employer ID, or UNMAPPED when source attribution is unavailable.
+      - name: account_id
+        description: Parent-resolved reporting account ID, or UNMAPPED when attribution is unavailable.
         entity:
           type: foreign
-          name: employer
-        data_tests: [not_null]
-      - name: employer_name
-        description: Canonical employer display name or explicit unmapped label.
+          name: account
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: account_name
+        description: Reporting account display name or explicit unmapped label.
         dimension:
           type: categorical
-          name: employer_name
+          name: account_name
       - name: report_month
         description: First calendar day of the surgery or billing month.
         granularity: month
@@ -237,21 +261,35 @@ models:
         entity:
           type: foreign
           name: program
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_program')
+                field: program_id
+              config:
+                where: "program_id is not null"
+                severity: warn
       - name: program_name
         description: Salesforce program name or explicit unmapped label.
         dimension:
           type: categorical
           name: program_name
-      - name: employer_account_id
-        description: Canonical employer ID, or UNMAPPED when source attribution is unavailable.
+      - name: account_id
+        description: Parent-resolved reporting account ID, or UNMAPPED when attribution is unavailable.
         entity:
           type: foreign
-          name: employer
-      - name: employer_name
-        description: Employer roll-up name or explicit unmapped label.
+          name: account
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: account_name
+        description: Reporting account name or explicit unmapped label.
         dimension:
           type: categorical
-          name: employer_name
+          name: account_name
       - name: as_of_date
         description: Snapshot cutoff used to calculate expected and completed episodes.
         granularity: day

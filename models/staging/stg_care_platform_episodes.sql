@@ -1,3 +1,4 @@
+-- Normalize blank episode fields and source dates, and collapse exact duplicate rows.
 with source as (
     select distinct * from {{ ref('care_platform_episodes') }}
 )
@@ -8,6 +9,7 @@ select
     nullif(trim(fee_id), '') as fee_id,
     nullif(trim(procedure_category), '') as procedure_category,
     nullif(trim(provider_id), '') as provider_id,
+    -- The source mixes MM/DD/YYYY and ISO dates; parse each format explicitly.
     case
         when contains(trim(surgery_date), '/') then
             try_strptime(trim(surgery_date), '%m/%d/%Y')::date

@@ -1,4 +1,4 @@
-fee_id,employer_account_id,employer_name,program_id,program_name,completed_episodes,expected_episodes,pacing_ratio,shortfall_episodes,revenue_at_risk_usd,client_success_action
+fee_id,account_id,account_name,program_id,program_name,completed_episodes,expected_episodes,pacing_ratio,shortfall_episodes,revenue_at_risk_usd,client_success_action
 FEE-307,EMP-105,Marston Grocery Co.,PRG-206,Marston Cardiac,5,19.84,0.2521,14.84,67650.41,Escalate immediately
 FEE-312,EMP-103,Bayview County Employees Trust,PRG-211,Bayview Bariatric Pilot,9,30.0,0.3,21.0,54600.00,Escalate immediately
 FEE-316,EMP-107,Riverbend Unified School District,PRG-208,Riverbend MSK Surgery,3,5.61,0.535,2.61,10951.40,Monitor

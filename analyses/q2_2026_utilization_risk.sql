@@ -1,7 +1,7 @@
 select
     fee_id,
-    employer_account_id,
-    employer_name,
+    account_id,
+    account_name,
     program_id,
     program_name,
     completed_episodes,

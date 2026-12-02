@@ -1,3 +1,4 @@
+-- Resolve a program's reporting account through its direct Salesforce account and parent.
 with accounts as (
     select * from {{ ref('stg_salesforce_accounts') }}
 )
@@ -9,13 +10,11 @@ select
     p.tpa_name,
     p.go_live_date,
     p.term_end_date,
-    p.account_id,
-    a.account_name,
-    coalesce(parent.account_id, a.account_id) as employer_account_id,
-    coalesce(parent.account_name, a.account_name) as employer_name,
-    a.industry as employer_industry,
-    a.funding_type as employer_funding_type,
+    p.account_id as source_account_id,
+    -- Use the direct parent for reporting when found; otherwise use the program's account.
+    coalesce(parent.account_id, a.account_id) as account_id,
     a.parent_account_id,
+    -- Preserve the fallback account while exposing a referenced parent that failed to join.
     parent.account_id is null and a.parent_account_id is not null
         and a.parent_account_id <> a.account_id as has_missing_parent
 from {{ ref('stg_salesforce_programs') }} p

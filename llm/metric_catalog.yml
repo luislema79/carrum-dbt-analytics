@@ -3,7 +3,8 @@ answer_policy:
   evidence_tables:
     - PUBLISH.fct_monthly_employer_revenue
     - PUBLISH.fct_fee_line_utilization_risk
-    - PUBLISH.dim_employer_program
+    - PUBLISH.dim_account
+    - PUBLISH.dim_program
   do_not_infer:
     - per_member_utilization_without_eligible_member_counts
     - savings_without_counterfactual_claims_spend
@@ -12,19 +13,19 @@ answer_policy:
 metrics:
   - name: case_revenue_usd
     table: PUBLISH.fct_monthly_employer_revenue
-    grain: employer_account_id, report_month
+    grain: account_id, report_month
     definition: Completed CASE_RATE episodes multiplied by the contracted rate, net of normalized line discount; recognized in surgery month.
   - name: platform_fee_revenue_usd
     table: PUBLISH.fct_monthly_employer_revenue
-    grain: employer_account_id, report_month
+    grain: account_id, report_month
     definition: Contracted PLATFORM_FEE recognized in full for each effective calendar month, net of line discount.
   - name: adjustments_usd
     table: PUBLISH.fct_monthly_employer_revenue
-    grain: employer_account_id, report_month
+    grain: account_id, report_month
     definition: Distinct NetSuite memo amounts assigned to billing month and posted on or before the as-of date.
   - name: total_revenue_usd
     table: PUBLISH.fct_monthly_employer_revenue
-    grain: employer_account_id, report_month
+    grain: account_id, report_month
     definition: case_revenue_usd + platform_fee_revenue_usd + adjustments_usd.
   - name: pacing_ratio
     table: PUBLISH.fct_fee_line_utilization_risk

@@ -1,3 +1,5 @@
+-- Rule 1: only the current COMPLETED episode earns its CASE_RATE fee.
+-- Rule 5: use the actual surgery month, not invoice month, as report_month.
 with params as (
     select
         cast('{{ var("as_of_date") }}' as date) as as_of_date,
@@ -9,13 +11,13 @@ select
     e.episode_id,
     e.fee_id,
     f.program_id,
-    coalesce(p.employer_account_id, 'UNMAPPED') as employer_account_id,
-    coalesce(p.employer_name, 'UNMAPPED / UNATTRIBUTED') as employer_name,
+    coalesce(p.account_id, 'UNMAPPED') as account_id,
     date_trunc('month', e.surgery_date)::date as report_month,
     e.surgery_date,
     e.episode_status,
     f.rate_usd as gross_case_revenue_usd,
     f.discount_fraction,
+    -- Rule 3: apply the normalized fee-line discount to the gross rate.
     round(f.rate_usd * f.discount_fraction, 2) as case_discount_usd,
     round(f.rate_usd * (1 - f.discount_fraction), 2) as case_revenue_usd
 from {{ ref('int_episode_current_status') }} e

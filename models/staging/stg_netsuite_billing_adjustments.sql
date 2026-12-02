@@ -1,3 +1,4 @@
+-- Remove exact duplicate extracts and normalize supported billing-month formats.
 with source as (
     select distinct * from {{ ref('netsuite_billing_adjustments') }}
 ),
@@ -14,6 +15,7 @@ cleaned as (
 
 select
     *,
+    -- Billing month has no day, so normalize supported formats to the first of the month.
     case
         when regexp_matches(billing_month_raw, '^[0-9]{4}-[0-9]{1,2}$') then
             make_date(
