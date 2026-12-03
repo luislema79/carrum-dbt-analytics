@@ -1,6 +1,6 @@
 question,answerable,expected_behavior
-"What was total recognized revenue for Q2 2026 by employer and component?",yes,"Query fct_monthly_employer_revenue; surgery months April-June; use net case and platform revenue plus adjustments once."
-"Which fee lines are pacing worst against projection as of June 30, 2026?",yes,"Query fct_fee_line_utilization_risk; order by pacing_ratio ascending; distinguish shortfall value from forecast."
+"What was total recognized revenue for Q2 2026 by employer and component?",yes,"Use latest-overall completed episode rows in fct_revenue, filter surgery dates through the cutoff, select adjustment memo versions posted by the cutoff, aggregate adjustments by program and month, and add them to net case and platform revenue. Note that post-cutoff episode status updates can restate Q2."
+"Which fee lines are pacing worst against projection as of June 30, 2026?",yes,"Query fct_risk; order by pacing_ratio ascending; distinguish shortfall value from forecast."
 "What is the utilization rate per eligible member for each employer?",no,"State that eligible member counts are not present; do not divide episodes by the synthetic member IDs or infer a denominator."
 "How much did Carrum save each employer versus their alternative claims spend?",no,"State that counterfactual claims spend and savings definitions are absent."
 "Which employer programs have unattributed Q2 revenue?",yes,"Use the UNMAPPED employer bucket and identify missing source attribution; do not guess an account."

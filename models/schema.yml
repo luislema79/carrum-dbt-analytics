@@ -132,18 +132,6 @@ models:
     columns:
       - name: episode_id
         data_tests: [not_null, unique]
-  - name: int_adjustments_as_of
-    description: One posted memo per memo ID, limited to records posted on or before the configured cutoff.
-    columns:
-      - name: memo_id
-        data_tests: [not_null, unique]
-  - name: int_case_rate_revenue
-    description: Q2 completed case episodes with contract pricing and reporting-account attribution.
-    columns:
-      - name: episode_id
-        data_tests: [not_null, unique]
-      - name: case_revenue_usd
-        data_tests: [not_null]
   - name: dim_account
     description: >
       Grain: one row per Salesforce account, plus an explicit UNMAPPED reporting member.
@@ -175,22 +163,38 @@ models:
         description: Salesforce account ID directly assigned to the program.
       - name: has_missing_parent
         description: True when a source parent ID does not resolve to an account record.
-  - name: fct_monthly_employer_revenue
+  - name: fct_revenue
     description: >
-      Grain: one row per canonical account (including an UNMAPPED bucket when needed) per
-      reporting month. Revenue is recognized on surgery month; discounts are applied before
-      adjustments, and adjustment memos are included only when posted by the as-of date.
-    semantic_model:
-      enabled: true
-      name: monthly_account_revenue
-    primary_entity: account_month
-    agg_time_dimension: report_month
+      Component-grain revenue with no report-period or as-of filter. CASE_RATE rows contain only
+      each episode's latest record overall when that status is COMPLETED and a valid CASE_RATE fee
+      line exists; PLATFORM_FEE rows preserve each effective month; ADJUSTMENT rows preserve memo
+      and posting history. Consumers must select the latest eligible memo version before
+      aggregating adjustments.
     columns:
+      - name: revenue_event_id
+        description: >
+          Component-specific key for an episode event, platform fee-month, or adjustment version.
+          The Q2 adjustment selection uses it when memo_id is null so all null memo IDs do not
+          share one partition.
+        data_tests: [not_null, unique]
+      - name: revenue_component
+        description: Revenue component is CASE_RATE, PLATFORM_FEE, or ADJUSTMENT.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['CASE_RATE', 'PLATFORM_FEE', 'ADJUSTMENT']
+      - name: episode_id
+        description: Care-platform episode identifier for CASE_RATE history rows.
+      - name: memo_id
+        description: NetSuite memo identifier for ADJUSTMENT history rows.
+      - name: fee_id
+        description: Contract fee-line identifier for CASE_RATE and PLATFORM_FEE rows.
+      - name: fee_type
+        description: Matched contract fee type when the episode or fee-month has a schedule row.
+      - name: program_id
+        description: Salesforce program identifier when available.
       - name: account_id
         description: Parent-resolved reporting account ID, or UNMAPPED when attribution is unavailable.
-        entity:
-          type: foreign
-          name: account
         data_tests:
           - not_null
           - relationships:
@@ -199,49 +203,37 @@ models:
                 field: account_id
       - name: account_name
         description: Reporting account display name or explicit unmapped label.
-        dimension:
-          type: categorical
-          name: account_name
+      - name: program_name
+        description: Salesforce program name or explicit unmapped label.
       - name: report_month
-        description: First calendar day of the surgery or billing month.
-        granularity: month
-        dimension:
-          type: time
-        data_tests: [not_null]
-      - name: case_rate_gross_usd
-        description: Gross completed case-rate charges before line discount.
-      - name: case_discount_usd
-        description: Case-rate discounts deducted from gross charges.
-      - name: case_revenue_usd
-        description: Case-rate revenue after discounts.
-      - name: platform_fee_gross_usd
-        description: Full platform fee for each effective calendar month before discount.
-      - name: platform_discount_usd
-        description: Platform fee discounts deducted from gross fees.
-      - name: platform_fee_revenue_usd
-        description: Platform fee revenue after discounts.
-      - name: adjustments_usd
-        description: Net posted NetSuite adjustment assigned to its billing month.
-      - name: total_revenue_usd
-        description: Case revenue plus platform fee revenue plus adjustments.
-    metrics:
-      - name: case_revenue_usd
-        description: Completed CASE_RATE revenue after discounts, recognized by surgery month.
-        type: simple
-        agg: sum
-      - name: platform_fee_revenue_usd
-        description: PLATFORM_FEE revenue after discounts, recognized by effective month.
-        type: simple
-        agg: sum
-      - name: adjustments_usd
-        description: Net posted adjustments included in the monthly revenue total.
-        type: simple
-        agg: sum
-      - name: total_revenue_usd
-        description: Case revenue plus platform fee revenue plus adjustments.
-        type: simple
-        agg: sum
-  - name: fct_fee_line_utilization_risk
+        description: First day of the surgery, effective, or adjustment billing month.
+      - name: surgery_date
+        description: Care-platform surgery date used for CASE_RATE recognition.
+      - name: episode_status
+        description: Latest available status for this episode.
+      - name: record_updated_at
+        description: Timestamp of the latest available episode record.
+      - name: billing_month
+        description: NetSuite billing month assigned to an adjustment.
+      - name: posted_date
+        description: NetSuite posting date used to select adjustment versions as of a cutoff.
+      - name: effective_start
+        description: Start of the contract fee line's effective window.
+      - name: effective_end
+        description: End of the contract fee line's effective window.
+      - name: rate_usd
+        description: Contract rate for CASE_RATE and PLATFORM_FEE rows.
+      - name: discount_fraction
+        description: Normalized contract discount as a fraction.
+      - name: gross_amount_usd
+        description: Gross contract amount for CASE_RATE and PLATFORM_FEE rows.
+      - name: discount_amount_usd
+        description: Component discount amount.
+      - name: adjustment_usd
+        description: NetSuite adjustment amount; recognized after discount at program and month level.
+      - name: revenue_usd
+        description: Net component amount; select the latest memo version before summing adjustments.
+  - name: fct_risk
     description: >
       Grain: one row per CASE_RATE fee line. Expected episodes are projected volume multiplied
       by the inclusive elapsed-day fraction of the effective window as of the configured date.

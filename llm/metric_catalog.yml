@@ -1,37 +1,43 @@
-WIll as_of_date: "2026-06-30"
+as_of_date: "2026-06-30"
 answer_policy:
   evidence_tables:
-    - PUBLISH.fct_monthly_employer_revenue
-    - PUBLISH.fct_fee_line_utilization_risk
+    - PUBLISH.fct_revenue
+    - PUBLISH.fct_risk
     - PUBLISH.dim_account
     - PUBLISH.dim_program
+    - CONFORM.stg_care_platform_episodes
+  revenue_query: analyses/q2_2026_revenue_by_employer.sql
   do_not_infer:
     - per_member_utilization_without_eligible_member_counts
     - savings_without_counterfactual_claims_spend
     - clinical_quality_without_outcome_data
-    - events_posted_after_the_as_of_date
+    - include_surgeries_or_adjustment_postings_after_the_configured_as_of_date_in_q2
 metrics:
   - name: case_revenue_usd
-    table: PUBLISH.fct_monthly_employer_revenue
-    grain: account_id, report_month
-    definition: Completed CASE_RATE episodes multiplied by the contracted rate, net of normalized line discount; recognized in surgery month.
+    table: PUBLISH.fct_revenue
+    query: analyses/q2_2026_revenue_by_employer.sql
+    grain: account_id, report_month after filtering latest-overall completed episode rows by surgery date
+    definition: CASE_RATE episodes whose latest available record overall is COMPLETED, multiplied by the contracted rate net of normalized line discount; recognized in surgery month. Post-cutoff status updates can restate Q2.
   - name: platform_fee_revenue_usd
-    table: PUBLISH.fct_monthly_employer_revenue
-    grain: account_id, report_month
-    definition: Contracted PLATFORM_FEE recognized in full for each effective calendar month, net of line discount.
+    table: PUBLISH.fct_revenue
+    query: analyses/q2_2026_revenue_by_employer.sql
+    grain: account_id, report_month after filtering effective fee-months to the reporting period and cutoff
+    definition: Contracted PLATFORM_FEE recognized in full for each eligible calendar month, net of line discount.
   - name: adjustments_usd
-    table: PUBLISH.fct_monthly_employer_revenue
-    grain: account_id, report_month
-    definition: Distinct NetSuite memo amounts assigned to billing month and posted on or before the as-of date.
+    table: PUBLISH.fct_revenue
+    query: analyses/q2_2026_revenue_by_employer.sql
+    grain: program_id, billing_month before account roll-up
+    definition: Adjustment rows in the event/component fact; select the latest eligible version per memo ID, then aggregate by program and billing month before adding to discounted revenue.
   - name: total_revenue_usd
-    table: PUBLISH.fct_monthly_employer_revenue
-    grain: account_id, report_month
-    definition: case_revenue_usd + platform_fee_revenue_usd + adjustments_usd.
+    table: PUBLISH.fct_revenue
+    query: analyses/q2_2026_revenue_by_employer.sql
+    grain: account_id after filtering case surgery dates and selecting eligible adjustment memo versions
+    definition: Case revenue plus platform fee revenue plus selected adjustment versions; latest-overall episode status may include post-cutoff updates.
   - name: pacing_ratio
-    table: PUBLISH.fct_fee_line_utilization_risk
+    table: PUBLISH.fct_risk
     grain: fee_id
     definition: Completed episodes divided by expected episodes through the as-of date; null when expected episodes are zero. When grouping multiple fee lines, calculate sum(completed_episodes) / sum(expected_episodes), not the average of fee-line ratios.
   - name: revenue_at_risk_usd
-    table: PUBLISH.fct_fee_line_utilization_risk
+    table: PUBLISH.fct_risk
     grain: fee_id
     definition: Positive difference between expected and completed episodes multiplied by discounted case rate; a to-date shortfall, not a forecast.

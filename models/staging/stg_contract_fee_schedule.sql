@@ -1,4 +1,5 @@
--- Parse contract values; keep episode projections whole and normalize discounts to fractions.
+-- Rule 3: normalize human-entered discounts here; fct_revenue applies them to gross fee revenue.
+-- Keep episode projections as whole-window counts; pacing prorates them downstream.
 with source as (
     select * from {{ ref('contract_fee_schedule') }}
 ),

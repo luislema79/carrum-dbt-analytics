@@ -15,6 +15,6 @@ select
         when pacing_ratio < 1 then 'Monitor'
         else 'On pace'
     end as client_success_action
-from PUBLISH.fct_fee_line_utilization_risk
+from PUBLISH.fct_risk
 where expected_episodes > completed_episodes
 order by pacing_ratio asc, revenue_at_risk_usd desc, fee_id

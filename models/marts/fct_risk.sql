@@ -1,24 +1,21 @@
--- Rule 6: prorate projected episodes by the effective-window share elapsed at the as-of date.
--- Compare with completed episodes and value any shortfall at the discounted case rate.
+-- Rule 6: compare cutoff-date completions with projected episodes prorated by elapsed effective-window days.
+-- Value only positive shortfalls at the discounted case rate.
 with params as (
     select cast('{{ var("as_of_date") }}' as date) as as_of_date
 ),
-case_fees as (
-    select *
-    from {{ ref('stg_contract_fee_schedule') }}
-    where fee_type = 'CASE_RATE'
-),
-completed as (
+case_fee_completions as (
     select
-        f.fee_id,
+        f.*,
         count(distinct e.episode_id) as completed_episodes
-    from case_fees f
+    from {{ ref('stg_contract_fee_schedule') }} f
+    -- Completion status comes from the latest episode snapshot available at the configured cutoff.
     left join {{ ref('int_episode_current_status') }} e
         on e.fee_id = f.fee_id
         and e.episode_status = 'COMPLETED'
         and e.surgery_date between f.effective_start and f.effective_end
         and e.surgery_date <= cast('{{ var("as_of_date") }}' as date)
-    group by f.fee_id
+    where f.fee_type = 'CASE_RATE'
+    group by all
 ),
 window_progress as (
     select
@@ -35,7 +32,7 @@ window_progress as (
                 least(p.as_of_date, f.effective_end)
             ) + 1
         end as elapsed_days
-    from case_fees f
+    from case_fee_completions f
     cross join params p
 )
 
@@ -56,30 +53,28 @@ select
     -- Scale the full-window projection by the share of effective days elapsed.
     f.projected_episodes * f.elapsed_days / nullif(f.window_days, 0)
         as expected_episodes,
-    coalesce(c.completed_episodes, 0) as completed_episodes,
+    f.completed_episodes,
     -- Compare actual completions with the time-prorated expectation; NULL when expectation is zero.
     -- Ratios below 1 are behind pace; ratios above 1 are ahead.
-    coalesce(c.completed_episodes, 0)
+    f.completed_episodes
         / nullif(f.projected_episodes * f.elapsed_days / nullif(f.window_days, 0), 0)
         as pacing_ratio,
     -- Report only positive shortfalls; exceeding the expectation cannot create negative risk.
     greatest(
         f.projected_episodes * f.elapsed_days / nullif(f.window_days, 0)
-            - coalesce(c.completed_episodes, 0),
+            - f.completed_episodes,
         0
     ) as shortfall_episodes,
     -- Convert the episode shortfall to dollars using the discounted fee-line rate.
     round(
         greatest(
             f.projected_episodes * f.elapsed_days / nullif(f.window_days, 0)
-                - coalesce(c.completed_episodes, 0),
+                - f.completed_episodes,
             0
         ) * f.rate_usd * (1 - f.discount_fraction),
         2
     ) as revenue_at_risk_usd
 from window_progress f
-left join completed c
-    on f.fee_id = c.fee_id
 left join {{ ref('dim_program') }} p
     on f.program_id = p.program_id
 left join {{ ref('dim_account') }} a

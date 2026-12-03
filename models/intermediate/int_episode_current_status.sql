@@ -1,4 +1,4 @@
--- Rule 1: the most recent episode record on or before the cutoff defines its current status.
+-- Pacing snapshot: use the latest episode record on or before the configured cutoff.
 with params as (
     select cast('{{ var("as_of_date") }}' as date) as as_of_date
 ),
