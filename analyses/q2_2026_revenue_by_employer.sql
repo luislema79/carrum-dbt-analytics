@@ -1,9 +1,11 @@
+-- Apply one shared quarter window and close cutoff to the revenue components.
 with params as (
     select
         cast('{{ var("as_of_date") }}' as date) as as_of_date,
         cast('{{ var("report_start_month") }}' as date) as report_start_month,
         cast('{{ var("report_end_month") }}' as date) as report_end_month
 ),
+-- Select discounted case and platform revenue within the report window and cutoff.
 fee_revenue as (
     select
         r.account_id,
@@ -28,9 +30,15 @@ fee_revenue as (
           )
       )
 ),
--- Q2 selects eligible memo versions, aggregates by program/month, then adds them to discounted fee revenue.
+-- Keep the latest adjustment posting per memo, or per event when memo_id is null, through the cutoff.
 adjustments_as_of as (
-    select a.*
+    select
+        a.memo_id,
+        a.revenue_event_id,
+        a.program_id,
+        a.billing_month,
+        a.posted_date,
+        a.adjustment_usd
     from PUBLISH.fct_revenue a
     cross join params
     where a.revenue_component = 'ADJUSTMENT'
@@ -46,6 +54,7 @@ adjustments_as_of as (
             a.revenue_event_id
     ) = 1
 ),
+-- Aggregate eligible adjustments by program and billing month before mapping them to accounts.
 adjustment_revenue as (
     select
         coalesce(p.account_id, 'UNMAPPED') as account_id,
@@ -62,11 +71,13 @@ adjustment_revenue as (
         coalesce(p.account_id, 'UNMAPPED'),
         date_trunc('month', a.billing_month)::date
 ),
+-- Combine discounted fee revenue with selected adjustments before calculating account totals.
 selected_revenue as (
     select * from fee_revenue
     union all
     select * from adjustment_revenue
 ),
+-- Pivot the selected component rows into monthly and Q2 totals at account grain.
 account_totals as (
     select
         account_id,
@@ -89,6 +100,7 @@ account_totals as (
     from selected_revenue
     group by account_id
 ),
+-- Keep program accounts with no revenue and include any revenue-only accounts.
 accounts as (
     select distinct account_id
     from PUBLISH.dim_program
@@ -98,6 +110,7 @@ accounts as (
     select distinct account_id
     from selected_revenue
 )
+-- Return one row per account with its name and zero-filled monthly and Q2 totals.
 select
     a.account_id,
     coalesce(d.account_name, 'UNMAPPED / UNATTRIBUTED') as account_name,

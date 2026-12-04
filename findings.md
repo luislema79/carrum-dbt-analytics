@@ -116,35 +116,56 @@ approved hosting, minimization, access, retention, and audit controls.
 
 ## Part 4a. Analytics engineering strategy
 
-1. **Agree source contracts and grains first.** Document episode identity/status history, fee
-   effective windows and discount units, adjustment memo/version and close rules, and account
-   hierarchy. Assign owners for Salesforce, the care platform, Contracting, and NetSuite. This
-   unblocks reliable joins and makes source defects and policy decisions attributable.
-2. **Publish tested finance and utilization marts next.** Keep recognized fee revenue in
-   `fct_revenue` and fee-line pacing in `fct_risk`; retain component grain, explicit unmapped
-   buckets, and source-quality warnings. Reconcile employer-month totals for Finance while
-   giving Client Success a separate utilization signal. Report-period filters and as-of
-   adjustment-version selection remain explicit in the Q2 analysis.
-3. **Gate every change before it reaches production.** Protect the main branch and deploy to
-   MotherDuck only from reviewed changes. CI runs `dbt build --target local` and
-   `dbt docs generate`; enforced model contracts define published column names/types, while
-   not-null, unique, relationship, accepted-value, and revenue-reconciliation tests block
-   invalid changes. Require Finance review for metric changes, Contracting/source-owner review
-   for fee and source-contract changes, and a before/after revenue reconciliation for any
-   changed total. This lets four analysts contribute without silently changing the number.
+### 1. First three builds or changes
 
-Canonical metric: **recognized case-rate revenue** is the contracted rate net of the normalized
-line discount for each episode whose latest record overall is COMPLETED, assigned to its surgery
-month. Later status updates can restate a closed quarter. Finance approves recognition and
-discount policy; Contracting confirms rates and discount units; the operational owner confirms
-the meaning of COMPLETED. The canonical calculation and column definition belong in the existing
-`fct_revenue` model and `models/schema.yml`, with the semantic contract documenting consumer
-semantics. The Q2 analysis applies report cutoffs and adjustment-version selection/aggregation;
-it is not the canonical definition of case-rate revenue.
+1. **Agree source contracts and grains.** With the five available sources, document episode
+   identity and current-status selection, fee effective dates and discount units, adjustment
+   memo/version rules, and program-to-account rollups. Assign named owners to Salesforce, the
+   care platform, Contracting, and NetSuite. This unblocks reliable joins and makes source
+   defects and policy decisions attributable.
+2. **Publish tested revenue and utilization marts.** Build `fct_revenue` for recognized revenue
+   components and `fct_risk` for fee-line pacing. Preserve explicit unmapped buckets and
+   source-quality warnings, and reconcile employer-month totals for Finance while giving Client
+   Success a separate utilization signal. This unblocks reconciled reporting and answers against
+   approved, repeatable data.
+3. **Gate production changes.** Protect `main`, require pull requests, run the dbt build and
+   docs generation in CI, and deploy to MotherDuck only from reviewed code. This unblocks
+   repeatable collaboration among four analysts without relying on a person's local database.
 
-I would not build a dashboard, individual-member utilization denominator, savings estimate, or
-unrestricted natural-language SQL agent in the first quarter. Those need authoritative
-eligibility/counterfactual data, metric approval, and safe access boundaries first.
+### 2. Canonical metric
+
+**Recognized case-rate revenue** is the contracted fee for each episode whose latest record
+overall has status `COMPLETED`, multiplied by `1 - normalized discount fraction`, and assigned
+to the surgery month. It excludes platform fees and adjustments, which are separate components
+under their own rules. Finance must approve recognition and discount treatment, Contracting
+must confirm rates and discount units, and the operational owner must confirm the meaning of
+`COMPLETED`. The calculation belongs in `fct_revenue`, its column and grain definitions belong
+in `models/schema.yml`, and the dashboard-facing definition belongs in
+`llm/metric_catalog.yml` or the semantic contract. The Q2 analysis is a reporting cutoff and
+rollup, not the canonical definition.
+
+### 3. Controls for four analysts
+
+- **Contracts:** Make published marts enforced with explicit column names and types.
+- **Tests:** Keep not-null, unique, relationship, accepted-value, latest-status, adjustment,
+  component coverage, event uniqueness, and revenue reconciliation tests. Critical invariants
+  must fail CI; source-quality warnings can remain warnings until owners resolve them.
+- **CI and deployments:** Run `dbt build --target local` and `dbt docs generate` on every pull
+  request. Deploy to MotherDuck only from protected `main`, and reconcile before and after any
+  metric or revenue-total change.
+- **Ownership and review:** Name a data/product owner for each published mart. Finance reviews
+  metric and recognition changes; Contracting or the source owner reviews fees and source
+  contracts; a second engineer reviews implementation. No person may merge their own metric
+  change.
+
+### 4. What not to build in the first quarter
+
+Do not build a dashboard until the agreed rules and edge-case decisions are confirmed as
+production definitions and the marts reconcile to source data. Do not build an
+individual-member utilization denominator until authoritative eligibility and enrollment-period
+data exist. Do not build a savings estimate until a counterfactual and validated baseline are
+agreed. Do not build an unrestricted natural-language SQL agent until the semantic layer and
+access controls are governed and tested.
 
 ## Part 4b. AI usage log
 
@@ -168,5 +189,4 @@ by $16,800. Comparing the SQL to the exercise's explicit rule—charge the refer
 for every episode whose latest record overall is COMPLETED—revealed the mismatch. I removed
 that filter, retained the cases, added `warn_completed_case_outside_fee_window`, and documented
 that Contracting must validate the four assignments. The resulting build still passes its
-financial tests while
-surfacing the source conflict as a warning.
+financial tests while surfacing the source conflict as a warning.
