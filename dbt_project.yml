@@ -35,10 +35,10 @@ models:
   carrum:
     staging:
       +schema: CONFORM
-      +materialized: view
+      +materialized: table
     intermediate:
       +schema: CONFORM
-      +materialized: view
+      +materialized: table
     marts:
       +schema: PUBLISH
       +materialized: table
