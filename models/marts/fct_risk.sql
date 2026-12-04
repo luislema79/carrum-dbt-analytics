@@ -5,7 +5,13 @@ with params as (
 ),
 case_fee_completions as (
     select
-        f.*,
+        f.fee_id,
+        f.program_id,
+        f.effective_start,
+        f.effective_end,
+        f.rate_usd,
+        f.discount_fraction,
+        f.projected_episodes,
         count(distinct e.episode_id) as completed_episodes
     from {{ ref('stg_contract_fee_schedule') }} f
     -- Completion status comes from the latest episode snapshot available at the configured cutoff.
@@ -15,7 +21,14 @@ case_fee_completions as (
         and e.surgery_date between f.effective_start and f.effective_end
         and e.surgery_date <= cast('{{ var("as_of_date") }}' as date)
     where f.fee_type = 'CASE_RATE'
-    group by all
+    group by
+        f.fee_id,
+        f.program_id,
+        f.effective_start,
+        f.effective_end,
+        f.rate_usd,
+        f.discount_fraction,
+        f.projected_episodes
 ),
 window_progress as (
     select
