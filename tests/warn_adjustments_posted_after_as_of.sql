@@ -1,3 +1,4 @@
+-- Warns when an adjustment was posted after the configured as-of date.
 {{ config(severity='warn') }}
 
 select memo_id, program_id, billing_month, posted_date

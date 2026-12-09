@@ -1,3 +1,4 @@
+-- Warns when an adjustment references a program missing from the program source.
 {{ config(severity='warn') }}
 
 select distinct a.program_id

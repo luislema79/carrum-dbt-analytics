@@ -1,3 +1,4 @@
+-- Warns when an episode record was updated after the configured as-of date.
 {{ config(severity='warn') }}
 
 select episode_id, record_updated_at

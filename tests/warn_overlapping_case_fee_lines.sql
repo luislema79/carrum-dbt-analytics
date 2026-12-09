@@ -1,3 +1,4 @@
+-- Warns when two CASE_RATE fee lines for the same program have overlapping effective dates.
 {{ config(severity='warn') }}
 
 select

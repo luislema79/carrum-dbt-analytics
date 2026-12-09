@@ -1,3 +1,4 @@
+-- Warns when the raw episode source contains exact duplicate rows.
 {{ config(severity='warn') }}
 
 select *

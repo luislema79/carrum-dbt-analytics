@@ -1,3 +1,4 @@
+-- Warns when a fee becomes effective before its program's go-live date.
 {{ config(severity='warn') }}
 
 select

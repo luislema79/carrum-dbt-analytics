@@ -1,3 +1,4 @@
+-- Warns when an episode fee ID has no matching contract fee schedule row.
 {{ config(severity='warn') }}
 
 select distinct e.fee_id

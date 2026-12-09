@@ -1,3 +1,4 @@
+-- Fails when adjustment source events and revenue-fact events do not match exactly.
 with source_events as (
     select
         concat(

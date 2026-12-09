@@ -1,3 +1,4 @@
+-- Warns when a provided adjustment billing month cannot be parsed.
 {{ config(severity='warn') }}
 
 select memo_id, billing_month_raw

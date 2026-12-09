@@ -1,3 +1,4 @@
+-- Fails when completed episodes with CASE_RATE fees are missing from, or extra in, the revenue fact.
 with latest_episode_events as (
     select e.*
     from {{ ref('stg_care_platform_episodes') }} e

@@ -1,3 +1,4 @@
+-- Warns when a completed CASE_RATE episode has no surgery date for revenue-month assignment.
 {{ config(severity='warn') }}
 
 with latest_episode_events as (

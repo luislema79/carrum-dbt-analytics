@@ -1,3 +1,4 @@
+-- Warns when an account references a parent account that is absent from the source.
 {{ config(severity='warn') }}
 
 select a.account_id, a.parent_account_id

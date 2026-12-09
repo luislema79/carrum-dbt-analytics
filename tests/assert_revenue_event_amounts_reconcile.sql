@@ -1,3 +1,4 @@
+-- Fails when revenue component amounts are missing or do not reconcile within one cent.
 select *
 from {{ ref('fct_revenue') }}
 where (

@@ -1,3 +1,4 @@
+-- Warns when a completed episode is linked to a fee that is not a CASE_RATE.
 {{ config(severity='warn') }}
 
 with latest_episode_events as (

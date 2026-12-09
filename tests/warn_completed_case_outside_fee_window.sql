@@ -1,3 +1,4 @@
+-- Warns when a completed case's surgery date falls outside its CASE_RATE fee's effective window.
 {{ config(severity='warn') }}
 
 with latest_episode_events as (
