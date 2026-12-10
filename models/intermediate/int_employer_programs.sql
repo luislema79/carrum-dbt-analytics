@@ -1,4 +1,6 @@
--- Resolve a program's reporting account through its direct Salesforce account and parent.
+-- Resolve each program to the employer account used for reporting.
+-- Prefer the direct parent of the program's Salesforce account; if no parent resolves,
+-- retain the source account so program attribution remains available.
 with accounts as (
     select * from {{ ref('stg_salesforce_accounts') }}
 )
