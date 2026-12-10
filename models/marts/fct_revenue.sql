@@ -1,6 +1,3 @@
--- Rule 1: the latest episode record overall defines current status.
--- Recognize case revenue only for COMPLETED episodes with a CASE_RATE fee line.
--- Rule 3: apply the normalized discount to gross fee rates, not to adjustment amounts.
 with latest_episode_events as (
     select
         e.episode_id,
@@ -9,6 +6,7 @@ with latest_episode_events as (
         e.episode_status,
         e.record_updated_at
     from {{ ref('stg_care_platform_episodes') }} e
+    -- Rule 1: the latest episode record overall defines current status.
     qualify row_number() over (
         partition by e.episode_id
         order by
@@ -18,6 +16,8 @@ with latest_episode_events as (
             e.surgery_date desc
     ) = 1
 ),
+-- Rule 3: apply the normalized discount to gross fee rates, not to adjustment amounts.
+-- Recognize case revenue only for COMPLETED episodes with a CASE_RATE fee line.
 case_rate_events as (
     select
         'CASE_RATE' as revenue_component,
